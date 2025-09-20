@@ -41,7 +41,6 @@
 #	include <sys/stat.h>
 #	include <unistd.h>
 #	include <fcntl.h>
-#	include <_time.h>
 #	include <time.h>
 #endif
 
