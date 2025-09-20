@@ -25,11 +25,10 @@
 
 void usage() {
 	nob_log(NOB_NONE, "Usage:\n"
-					  "    sender -" FLAG_FILE " " FLAG_FILE_ARG " [-" FLAG_RECEIVER " " FLAG_RECEIVER_ARG "]");
+					  "    sender -" FLAG_FILE_ARG " [-" FLAG_RECEIVER " " FLAG_RECEIVER_ARG " | -" FLAG_PORT " " FLAG_PORT_ARG "]");
 	nob_log(NOB_NONE, "    sender --" FLAG_IP_FULL);
 	nob_log(NOB_NONE, "");
 	nob_log(NOB_NONE, "Flags:\n"
-					  "    -" FLAG_FILE ", --" FLAG_FILE_FULL " - " FLAG_FILE_ARG " to send\n"
 					  "    -" FLAG_RECEIVER ", --" FLAG_RECEIVER_FULL " - IPv4 " FLAG_RECEIVER_ARG " of receiver (default: " DEFAULT_ADDRESS ")\n"
 					  "    -" FLAG_PORT ", --" FLAG_PORT_FULL " - " FLAG_PORT_ARG " of receiver (default: %d)"
 	, DEFAULT_PORT);
@@ -62,14 +61,17 @@ int main(int argc, char *argv[]) {
 	while (argc > 0) {
 		flag = nob_shift_args(&argc, &argv);
 
-		if (flag[0] != '-') nob_return_defer_msg(1, usage(), "Invalid syntax: prefix flag with a `-`\n");
+		if (flag[0] != '-') {
+			if (!file_path) {
+				file_path = flag;
+				continue;
+			}
+			nob_return_defer_msg(1, usage(), "Invalid syntax: prefix flag with a `-`\n");
+		}
 
 
-		if CHECK_FLAG(flag, FLAG_FILE, FLAG_FILE_FULL) {
-			CHECK_ARG(flag, FLAG_FILE_ARG);
-			file_path = nob_shift_args(&argc, &argv);
 
-		} else if CHECK_FLAG(flag, FLAG_RECEIVER, FLAG_RECEIVER_FULL) {
+		if CHECK_FLAG(flag, FLAG_RECEIVER, FLAG_RECEIVER_FULL) {
 			CHECK_ARG(flag, FLAG_RECEIVER_ARG);
 			address = nob_shift_args(&argc, &argv);
 
@@ -128,11 +130,13 @@ defer:
 	shutdown(sock, SHUT_WR);
 
 	int res;
-	while (1) {					// draining the buffer
+	while (1) {		// draining the buffer
 		res = read(sock, sb.items, 4960);
 		if (res < 0) nob_return_defer_msg(errno,, "Failed to drain the buffer: %s", NOB_GET_ERRNO);
 		else if (!res) break;
 	}
+
+
 
 	nob_log(NOB_INFO, "Sent file `%s` (%zu bytes) to %s:%d", file_path, sb.count, address, port);
 

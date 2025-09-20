@@ -41,6 +41,9 @@
 #	include <sys/stat.h>
 #	include <unistd.h>
 #	include <fcntl.h>
+#	ifdef __APPLE__
+#		include <_time.h>
+#	endif
 #	include <time.h>
 #endif
 
@@ -810,7 +813,7 @@ int nob_needs_rebuild(const char *output_path, const char **input_paths, size_t 
 		return -1;
 	}
 #ifndef __APPLE__
-	int output_path_time = statbuf.st_mtimespec.tv_sec;
+	int output_path_time = statbuf.st_mtim.tv_sec;
 #else
 	int output_path_time = statbuf.st_mtime;
 #endif
@@ -822,7 +825,7 @@ int nob_needs_rebuild(const char *output_path, const char **input_paths, size_t 
 			return -1;
 		}
 #ifndef __APPLE__
-		int input_path_time = statbuf.st_mtimespec.tv_sec;
+		int input_path_time = statbuf.st_mtim.tv_sec;
 #else
 		int input_path_time = statbuf.st_mtime;
 #endif

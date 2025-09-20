@@ -8,8 +8,6 @@
 
 
 
-#define FLAG_FILE "f"
-#define FLAG_FILE_FULL "file"
 #define FLAG_FILE_ARG "FILE"
 #define FLAG_SENDER "a"
 #define FLAG_SENDER_FULL "address"
@@ -20,16 +18,15 @@
 
 #define FLAG_IP_FULL "ip"
 
-#define DEFAULT_ADDRESS "127.0.0.1"
+#define DEFAULT_ADDRESS "0.0.0.0"
 #define DEFAULT_PORT 6000
 
 void usage() {
 	nob_log(NOB_NONE, "Usage:\n"
-					  "    receiver -" FLAG_FILE " " FLAG_FILE_ARG " [-" FLAG_SENDER " " FLAG_SENDER_ARG "]");
+					  "    receiver " FLAG_FILE_ARG " [-" FLAG_SENDER " " FLAG_SENDER_ARG " | -" FLAG_PORT " " FLAG_PORT_ARG "]");
 	nob_log(NOB_NONE, "    receiver --" FLAG_IP_FULL);
 	nob_log(NOB_NONE, "");
 	nob_log(NOB_NONE, "Flags:\n"
-					  "    -" FLAG_FILE ", --" FLAG_FILE_FULL " - path to destination " FLAG_FILE_ARG "\n"
 					  "    -" FLAG_SENDER ", --" FLAG_SENDER_FULL " - IPv4 " FLAG_SENDER_ARG " of sender (default: " DEFAULT_ADDRESS ")\n"
 					  "    -" FLAG_PORT ", --" FLAG_PORT_FULL " - " FLAG_PORT_ARG " of sender (default: %d)"
 	, DEFAULT_PORT);
@@ -62,14 +59,17 @@ int main(int argc, char *argv[]) {
 	while (argc > 0) {
 		flag = nob_shift_args(&argc, &argv);
 
-		if (flag[0] != '-') nob_return_defer_msg(1, usage(), "Invalid syntax: prefix flag with a `-`\n");
+		if (flag[0] != '-') {
+			if (!file_path) {
+				file_path = flag;
+				continue;
+			}
+			nob_return_defer_msg(1, usage(), "Invalid syntax: prefix flag with a `-`\n");
+		}
 
 
-		if CHECK_FLAG(flag, FLAG_FILE, FLAG_FILE_FULL) {
-			CHECK_ARG(flag, FLAG_FILE_ARG);
-			file_path = nob_shift_args(&argc, &argv);
 
-		} else if CHECK_FLAG(flag, FLAG_SENDER, FLAG_SENDER_FULL) {
+		if CHECK_FLAG(flag, FLAG_SENDER, FLAG_SENDER_FULL) {
 			CHECK_ARG(flag, FLAG_SENDER_ARG);
 			address = nob_shift_args(&argc, &argv);
 
@@ -121,7 +121,7 @@ defer:
 	inet_pton(AF_INET, address, &local.sin_addr);
 	local.sin_port = ntohs(port);
 
-	if (bind(sock, (struct sockaddr *) &local, sizeof(local)) < 0)nob_return_defer_msg(errno,, "Failed to bind to a socket: %s", NOB_GET_ERRNO);
+	if (bind(sock, (struct sockaddr *) &local, sizeof(local)) < 0) nob_return_defer_msg(errno,, "Failed to bind to a socket: %s", NOB_GET_ERRNO);
 	listen(sock, 128);
 
 	int client = accept(sock, NULL, NULL);
@@ -136,6 +136,8 @@ defer:
 		bytes_read += res;
 		nob_sb_append_buf(&sb, buffer, res);
 	}
+
+
 
 	if (!nob_write_entire_file(file_path, sb.items, sb.count)) nob_return_defer_msg(errno,, "Failed to write to file `%s`: %s", file_path, NOB_GET_ERRNO);
 	nob_log(NOB_INFO, "Received file `%s` (%zu bytes) from %s:%d", file_path, bytes_read, address, port);
